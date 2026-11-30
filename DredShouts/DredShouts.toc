@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: DredShouts
+## Notes: Leuchtende Kampfsymbole für fehlende Kriegerrufe und Donnerknall.
+## Version: 1.1.0
+## Dependencies: Blizzard_AuraContainer
+## SavedVariablesPerCharacter: DredShoutsDB
+
+DredShouts.lua
