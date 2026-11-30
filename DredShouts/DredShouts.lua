@@ -34,7 +34,23 @@ local function createArt(parent, anchor, texture)
     glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     glow:SetBlendMode("ADD")
     glow:SetVertexColor(1, 0.78, 0.22)
-    return art
+
+    local pulse = glow:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.32)
+    fade:SetDuration(0.8)
+    fade:SetSmoothing("IN_OUT")
+    return art, pulse
+end
+
+local function setPulsing(pulse, enabled)
+    if enabled then
+        if not pulse:IsPlaying() then pulse:Play() end
+    elseif pulse:IsPlaying() then
+        pulse:Stop()
+    end
 end
 
 local function finishDrag(effect)
@@ -51,13 +67,14 @@ local function finishDrag(effect)
 end
 
 local editing = false
-local doneButton, category
+local doneButton, category, db
 local function setEditing(enabled)
     editing = enabled
     doneButton:SetShown(enabled)
     for _, effect in ipairs(effects) do
         if not enabled then finishDrag(effect) end
         effect.preview:SetShown(enabled)
+        setPulsing(effect.previewPulse, enabled and db.pulse)
         effect.anchor:EnableMouse(enabled)
         effect.anchor:EnableMouseWheel(enabled)
     end
@@ -98,8 +115,8 @@ local function createIndicator(effect, index, layout)
     clip:SetSize(cellSize, cellSize)
     clip:SetPoint("TOPLEFT", container, "TOPRIGHT")
     local texture = C_Spell.GetSpellTexture(effect.ranks[1])
-    createArt(clip, cell, texture)
-    local preview = createArt(anchor, anchor, texture)
+    local _, livePulse = createArt(clip, cell, texture)
+    local preview, previewPulse = createArt(anchor, anchor, texture)
     preview:Hide()
 
     local function setSize(percent)
@@ -122,13 +139,15 @@ local function createIndicator(effect, index, layout)
     effect.anchor = anchor
     effect.layout = layout
     effect.preview = preview
+    effect.previewPulse = previewPulse
+    effect.livePulse = livePulse
     effect.setSize = setSize
     effect.cell = cell
     effect.container = container
 end
 
 local events = CreateFrame("Frame")
-local db, inCombat
+local inCombat
 local watchingTarget, targetDead = false, false
 local function refresh(targetChanged)
     local active = inCombat and not UnitIsDeadOrGhost("player")
@@ -149,6 +168,7 @@ local function refresh(targetChanged)
             effect.container:UpdateAllAuras()
         end
         effect.cell:SetShown(show)
+        setPulsing(effect.livePulse, show and db.pulse)
     end
 end
 
@@ -191,6 +211,15 @@ local function createOptions()
             size:SetValue(math.max(minSize, math.min(maxSize, effect.layout.size + sizeStep * delta)))
         end)
     end
+    local pulseSetting = Settings.RegisterProxySetting(category, "DredShouts_pulse", Settings.VarType.Boolean,
+        "Rand pulsieren lassen", true, function() return db.pulse end, function(enabled)
+            db.pulse = enabled
+            refresh()
+            for _, effect in ipairs(effects) do
+                setPulsing(effect.previewPulse, editing and enabled)
+            end
+        end)
+    Settings.CreateCheckbox(category, pulseSetting, "Der goldene Rand wird sanft heller und dunkler.")
     layout:AddInitializer(CreateSettingsButtonInitializer("Position", "Symbole positionieren", startEditing,
         "Alle drei Symbole außerhalb des Kampfes mit der Maus verschieben.", true))
     Settings.RegisterAddOnCategory(category)
@@ -210,6 +239,7 @@ events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         DredShoutsDB = DredShoutsDB or {}
         db = DredShoutsDB
+        if db.pulse == nil then db.pulse = true end
         db.layouts = db.layouts or {}
         for index, effect in ipairs(effects) do
             if db[effect.key] == nil then db[effect.key] = true end
