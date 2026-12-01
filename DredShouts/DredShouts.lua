@@ -32,6 +32,8 @@ local function createArt(parent, anchor, texture)
     glow:SetSize(cellSize, cellSize)
     glow:SetPoint("CENTER", art)
     glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    -- Center the painted ring in the 64x64 texture and trim its transparent padding.
+    glow:SetTexCoord(8 / 64, 55 / 64, 9 / 64, 56 / 64)
     glow:SetBlendMode("ADD")
     glow:SetVertexColor(1, 0.78, 0.22)
 
@@ -76,7 +78,6 @@ local function setEditing(enabled)
         effect.preview:SetShown(enabled)
         setPulsing(effect.previewPulse, enabled and db.pulse)
         effect.anchor:EnableMouse(enabled)
-        effect.anchor:EnableMouseWheel(enabled)
     end
 end
 
@@ -184,7 +185,7 @@ local function startEditing()
     end
     if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
     setEditing(true)
-    print("DredShouts – Ziehe ein Symbol mit der linken Maustaste. Das Mausrad ändert seine Größe.")
+    print("DredShouts – Ziehe ein Symbol mit der linken Maustaste. Die Größe stellst du im Optionsmenü ein.")
 end
 
 local function createOptions()
@@ -207,9 +208,6 @@ local function createOptions()
         local size = Settings.RegisterProxySetting(category, id .. "_size", Settings.VarType.Number,
             "Symbolgröße – " .. effect.name, 100, function() return effect.layout.size end, effect.setSize)
         Settings.CreateSlider(category, size, sizes)
-        effect.anchor:SetScript("OnMouseWheel", function(_, delta)
-            size:SetValue(math.max(minSize, math.min(maxSize, effect.layout.size + sizeStep * delta)))
-        end)
     end
     local pulseSetting = Settings.RegisterProxySetting(category, "DredShouts_pulse", Settings.VarType.Boolean,
         "Rand pulsieren lassen", true, function() return db.pulse end, function(enabled)
